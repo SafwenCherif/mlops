@@ -5,3 +5,6 @@ __pycache__/
 # Generated MLflow tracking database and run artifacts
 mlruns/
 mlflow.db
+
+# Lab 5: model exported for the Docker image (binary, regenerable with export_model.py)
+model/
