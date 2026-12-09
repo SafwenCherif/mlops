@@ -1,0 +1,73 @@
+# Name displayed in the GitHub Actions tab
+name: CI churn
+
+# When the workflow triggers: at each push on develop or on a lab branch (lab-5, lab-6...),
+# and at each pull request toward develop
+on:
+  push:
+    branches: ["develop", "lab-*"]
+  pull_request:
+    branches: ["develop"]
+
+jobs:
+  # ----- Job 1: train the model and run the tests -----
+  tests:
+    # runner: Linux machine provided by GitHub, destroyed at the end of the job
+    runs-on: ubuntu-latest
+    steps:
+      # fetch the repository code on the runner
+      - uses: actions/checkout@v4
+      # install Python 3.11 (same version as our Dockerfile) and cache pip
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+          cache: pip
+      - name: Install the libraries
+        run: pip install -r requirements.txt -r requirements-dev.txt
+      - name: Train the model
+        run: python train_ci.py
+      - name: Run the tests
+        run: pytest test_ci.py -v
+      # the model/ folder is not in Git: we keep it for the next job
+      - name: Keep the model
+        uses: actions/upload-artifact@v4
+        with:
+          name: model
+          path: model/
+
+  # ----- Job 2: build the Docker image (and publish it from develop) -----
+  image:
+    # needs: this job starts only if the "tests" job is green
+    needs: tests
+    runs-on: ubuntu-latest
+    # permissions given to the automatic token: read the code, write to GHCR
+    permissions:
+      contents: read
+      packages: write
+    steps:
+      - uses: actions/checkout@v4
+      # retrieve the model produced by the "tests" job
+      - uses: actions/download-artifact@v4
+        with:
+          name: model
+          path: model
+      # image name: ghcr.io/<lowercase account>/churn-api
+      - name: Compute the image name
+        run: |
+          OWNER=$(echo "${{ github.repository_owner }}" | tr '[:upper:]' '[:lower:]')
+          echo "IMAGE=ghcr.io/$OWNER/churn-api" >> "$GITHUB_ENV"
+      - name: Build the image
+        run: docker build -t $IMAGE:latest -t $IMAGE:${{ github.sha }} .
+      # the next two steps run only on the develop branch
+      - name: Log in to GHCR
+        if: github.ref == 'refs/heads/develop'
+        uses: docker/login-action@v3
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+      - name: Publish the image
+        if: github.ref == 'refs/heads/develop'
+        run: |
+          docker push $IMAGE:latest
+          docker push $IMAGE:${{ github.sha }}
