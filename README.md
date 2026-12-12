@@ -330,32 +330,8 @@ The `develop` build pushed `jenkins-2` to GHCR:
 
 ---
 
-## 7. Problems encountered and how they were solved
 
-| Symptom | Cause | Solution |
-|---|---|---|
-| `denied` / `403 Forbidden` on the GitHub Actions push (shot 07) | The `churn-api` package was created earlier with a personal token. The workflow's built-in `GITHUB_TOKEN` had no access to it. | On the package page, **Package settings → Manage Actions access**, added the repository with the **Write** role. Re-ran the job. |
-| `Cannot connect to the Docker daemon` | Docker stopped after the computer went to sleep. | `sudo systemctl start docker` |
-| `docker compose up --build` fails with `mkdir ~/.docker/buildx: permission denied` | `~/.docker` was created by root earlier. | `sudo chown -R safwen-cherif:safwen-cherif ~/.docker` |
-| Lab 5 app did not log `Model loaded from` in `docker logs` | Python buffers stdout in a pipe. | `print(..., flush=True)` in `app.py` |
-| A `lab-6` build stayed queued at the publish stage (shot 13) | Most likely the stage waited for a free executor while the `develop` build was running (not confirmed). | Waited. The build then finished and skipped the stage. |
-| The lab's test data used English field names | This project's API uses French fields (`salaire`, `abonnement`, `anciennete`, `consommation`). | `train_ci.py`, `test_ci.py` and `register_model_docker.py` use the French names. |
-| A new script could overwrite the Lab 4 `register_model.py` | The lab asks for the same file name. | The Lab 5 script is named `register_model_docker.py`, and the Lab 4 file was restored from git. |
-
----
-
-## 8. Security notes
-
-- **No secret is stored in the repository.** GitHub tokens, the Docker Hub token and the ngrok authtoken were entered only in the terminal (with `read -rs`), in Jenkins Credentials (encrypted), or in the ngrok configuration.
-- **Tokens are removed from the shell.** The lab's `unset` and `docker logout` steps remove the token variables and the saved registry logins after each publish. Run them again if you publish from a new terminal.
-- **Jenkins is exposed only while ngrok runs.** Anyone who knows the public address can reach the login page, so the admin password must be strong, and the tunnel is closed after each session.
-- **The Jenkins container mounts the Docker socket.** That gives full control of the host's Docker engine. This is acceptable for a lab on a personal machine with a repository you own, and not for a shared machine.
-- **Image visibility.** The GHCR package is private by default. The Docker Hub repository is public by default, and it contains the trained model, so it should be set to private.
-- **Token hygiene.** The lab's GitHub token (`jenkins-ghcr-tp6`) and the Docker Hub token should be revoked at the end of the module, and the webhook should be deleted once ngrok stops.
-
----
-
-## 9. How to reproduce
+## 7. How to reproduce
 
 ```bash
 # 1. Train and test locally
@@ -378,37 +354,11 @@ git switch develop && git merge lab-6 && git push origin develop
 
 ---
 
-## 10. Lab 6 checklist
 
-- [x] `lab-6` branch created, and the star is on it
-- [x] `pytest test_ci.py -v` shows 4 passed
-- [x] The `CI churn` workflow is green on `lab-6`
-- [x] A red run (broken test) was seen, then a green run (fixed)
-- [x] `churn-api` appears in Packages with `latest`, the commit SHA, `jenkins-1` and `jenkins-2`
-- [x] Jenkins responds on port 8080 and the pipeline plugins are in use
-- [x] The `churn-api` build is green in Blue Ocean, with 5 stages
-- [x] The webhook delivery is accepted, and a `git push` starts a build by itself
-- [x] The `Publish to GHCR` stage is green on `develop` and skipped on `lab-6`
-- [x] `lab-6` is merged into `develop`, and `develop` is pushed to GitHub
-- [ ] Optional: `docker pull ghcr.io/safwencherif/churn-api:latest`, then run `test_api.py` against it
-- [ ] `ngrok` stopped, Jenkins container stopped with `docker compose down`
-- [ ] Webhook deleted on GitHub, and the lab token revoked
 
 ---
 
-## 11. Differences from the lab PDF
-
-| Lab PDF | This repository | Reason |
-|---|---|---|
-| Branch `tp6-ci-cd` | `lab-6` | Same naming as the earlier labs in this repository (`lab-5`, `mlflow-lab4`). |
-| Trigger on `tp*` branches | Trigger on `develop` and `lab-*` | Matches the `lab-N` naming. |
-| English fields (`subscription`, `salary`, ...) | French fields (`abonnement`, `salaire`, ...) | The API from Lab 4 uses French fields. |
-| Windows PowerShell commands | Linux bash commands | The machine runs Linux. |
-| Static ngrok address changes on restart | A free static domain | Avoids changing the webhook each session. |
-
----
-
-## 12. Screenshot index
+## 8. Screenshot index
 
 | # | File | What it shows |
 |---|---|---|
@@ -430,4 +380,3 @@ git switch develop && git merge lab-6 && git push origin develop
 | 21 | [21-blue-ocean-branches-develop-done.png](docs/lab6/screenshots/21-blue-ocean-branches-develop-done.png) | `develop` build finished |
 | 22 | [22-ghcr-jenkins-2-tag.png](docs/lab6/screenshots/22-ghcr-jenkins-2-tag.png) | GHCR: `jenkins-2` tag |
 
-Screenshots of the Jenkins admin form and of the ngrok terminal are not included, because they show a personal email address. The Lab 5 screenshots are not part of this folder.
