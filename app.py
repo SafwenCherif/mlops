@@ -50,7 +50,7 @@ class Customer(BaseModel):
 @app.get("/health")
 def health() -> dict[str, str]:
     """Return a simple response for health checks."""
-    return {"status": "ok"}
+    return {"status": "ko"}
 
 
 @app.post("/predict")
